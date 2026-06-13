@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSPCL Bills</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f0f4f8; color: #1a202c; }
+
+  header {
+    background: #005b96;
+    color: white;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 { font-size: 1.25rem; font-weight: 600; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .summary-card {
+    background: white;
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  }
+  .summary-card .label { font-size: 0.78rem; color: #718096; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+  .summary-card .value { font-size: 1.6rem; font-weight: 700; }
+  .summary-card .value.danger { color: #e53e3e; }
+  .summary-card .value.ok { color: #38a169; }
+  .summary-card .value.neutral { color: #2b6cb0; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+  }
+
+  .card {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    overflow: hidden;
+    transition: box-shadow .15s;
+  }
+  .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+
+  .card-header {
+    background: #005b96;
+    color: white;
+    padding: 14px 18px;
+  }
+  .card-header .acc { font-size: 0.78rem; opacity: .75; margin-bottom: 2px; }
+  .card-header .consumer { font-size: 1rem; font-weight: 600; }
+
+  .card-body { padding: 16px 18px; }
+
+  .amount-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .amount-block .label { font-size: 0.72rem; color: #718096; text-transform: uppercase; letter-spacing: .04em; }
+  .amount-block .amount { font-size: 1.4rem; font-weight: 700; }
+  .amount-block .amount.due { color: #e53e3e; }
+  .amount-block .amount.paid { color: #38a169; }
+
+  .meta { display: flex; flex-direction: column; gap: 6px; }
+  .meta-row { display: flex; justify-content: space-between; font-size: 0.83rem; }
+  .meta-row .key { color: #718096; }
+  .meta-row .val { font-weight: 500; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: #ebf8ff;
+    color: #2b6cb0;
+  }
+  .due-soon { background: #fff5f5; color: #c53030; }
+
+  /* History section */
+  .history-section {
+    border-top: 1px solid #e2e8f0;
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .history-toggle {
+    width: 100%;
+    background: none;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 0.82rem;
+    color: #4a5568;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background .1s;
+  }
+  .history-toggle:hover { background: #f7fafc; }
+  .history-toggle .arrow { font-size: 0.7rem; transition: transform .2s; }
+  .history-toggle.open .arrow { transform: rotate(180deg); }
+
+  .history-body { margin-top: 10px; }
+
+  .pw-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .pw-row input {
+    flex: 1;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    outline: none;
+  }
+  .pw-row input:focus { border-color: #005b96; }
+  .pw-row .pw-wrap { position: relative; flex: 1; display: flex; }
+  .pw-row .pw-wrap input { flex: 1; padding-right: 32px; }
+  .pw-row .eye-btn {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; cursor: pointer; color: #718096; font-size: 0.9rem; padding: 0; line-height: 1;
+  }
+  .pw-row .go-btn {
+    background: #005b96;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .pw-row .go-btn:disabled { opacity: .6; cursor: default; }
+
+  .hist-error { font-size: 0.8rem; color: #c53030; margin-bottom: 8px; }
+
+  .hist-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .hist-table th { color: #718096; font-weight: 500; text-align: left; padding: 3px 0; border-bottom: 1px solid #e2e8f0; }
+  .hist-table td { padding: 5px 0; border-bottom: 1px solid #f7fafc; vertical-align: top; }
+  .hist-table tr:last-child td { border-bottom: none; }
+  .hist-amt { font-weight: 600; }
+  .hist-amt.credit { color: #38a169; }
+  .hist-amt.debit  { color: #e53e3e; }
+
+  .card.error .card-header { background: #c53030; }
+  .error-msg { padding: 16px 18px; color: #c53030; font-size: 0.85rem; }
+
+  .loading { text-align: center; padding: 60px; color: #718096; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #005b96;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 0 auto 14px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .refresh-btn {
+    background: white;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 0.83rem;
+    cursor: pointer;
+    color: #4a5568;
+  }
+  .refresh-btn:hover { background: #f7fafc; }
+  .last-updated { font-size: 0.78rem; color: rgba(255,255,255,.65); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PSPCL Bill Tracker</h1>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span class="last-updated" id="lastUpdated"></span>
+    <button class="refresh-btn" onclick="loadBills()">Refresh</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="summary" id="summary" style="display:none">
+    <div class="summary-card">
+      <div class="label">Total Connections</div>
+      <div class="value neutral" id="totalConns">-</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Total Outstanding</div>
+      <div class="value" id="totalOut">-</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Bills Due Soon</div>
+      <div class="value" id="dueSoon">-</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">All Clear</div>
+      <div class="value ok" id="allClear">-</div>
+    </div>
+  </div>
+
+  <div id="content">
+    <div class="loading"><div class="spinner"></div>Fetching bills...</div>
+  </div>
+</div>
+
+<script>
+const parseDMY = s => { const [d,m,y] = s.split('-'); return new Date(`${y}-${m}-${d}`); };
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const [d, m, y] = dateStr.split('-').map(Number);
+  const due = new Date(y, m - 1, d);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return Math.ceil((due - now) / 86400000);
+}
+
+function fmtAmount(val) {
+  const n = parseFloat(val || 0);
+  return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function renderHistory(rows) {
+  if (!rows.length) return '<div style="font-size:.8rem;color:#718096">No history found.</div>';
+  return `<table class="hist-table">
+    <thead><tr><th>Bill No</th><th>Issued</th><th>Amount</th><th>Due Date</th></tr></thead>
+    <tbody>
+      ${rows.map(h => {
+        const amt = parseFloat(h.BillAmount || 0);
+        const sign = amt < 0 ? 'credit' : 'debit';
+        const label = amt < 0 ? `-₹${Math.abs(amt).toLocaleString('en-IN')}` : `₹${amt.toLocaleString('en-IN')}`;
+        const issued = h.BillIssuedDate ? parseDMY(h.BillIssuedDate).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+        return `<tr>
+          <td style="color:#718096;font-size:0.72rem">${h.BillNo || '—'}</td>
+          <td>${issued}</td>
+          <td><span class="hist-amt ${sign}">${label}</span></td>
+          <td>${h.BillDueDate || '—'}</td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+}
+
+function attachHistoryToggle(accNo) {
+  const toggle = document.getElementById(`toggle-${accNo}`);
+  const body   = document.getElementById(`hbody-${accNo}`);
+  const pwInput = document.getElementById(`pw-${accNo}`);
+  const pwBtn   = document.getElementById(`pwbtn-${accNo}`);
+  const errEl   = document.getElementById(`herr-${accNo}`);
+  const dataEl  = document.getElementById(`hdata-${accNo}`);
+
+  toggle.addEventListener('click', () => {
+    const open = toggle.classList.toggle('open');
+    body.style.display = open ? 'block' : 'none';
+  });
+
+  async function fetchHist() {
+    const pw = pwInput.value.trim();
+    if (!pw) { pwInput.focus(); return; }
+    pwBtn.disabled = true;
+    pwBtn.textContent = '...';
+    errEl.textContent = '';
+    try {
+      const resp = await fetch('/api/history', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({accNo, password: pw})
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Failed');
+      pwInput.closest('.pw-row').style.display = 'none';
+      errEl.textContent = '';
+      dataEl.innerHTML = renderHistory(data.history || []);
+    } catch(e) {
+      errEl.textContent = e.message;
+    } finally {
+      pwBtn.disabled = false;
+      pwBtn.textContent = 'Go';
+    }
+  }
+
+  const eyeBtn = document.getElementById(`eye-${accNo}`);
+  eyeBtn.addEventListener('click', () => {
+    const show = pwInput.type === 'password';
+    pwInput.type = show ? 'text' : 'password';
+    eyeBtn.textContent = show ? '🙈' : '👁';
+  });
+
+  pwBtn.addEventListener('click', fetchHist);
+  pwInput.addEventListener('keydown', e => { if (e.key === 'Enter') fetchHist(); });
+}
+
+function renderCards(bills) {
+  let totalOut = 0, dueSoon = 0, allClear = 0;
+
+  const html = bills.map(b => {
+    if (b.error) {
+      return `<div class="card error">
+        <div class="card-header">
+          <div class="acc">${b.accNo}</div>
+          <div class="consumer">${b.accNo}</div>
+        </div>
+        <div class="error-msg">Error: ${b.error}</div>
+      </div>`;
+    }
+
+    const out = parseFloat(b.outstanding || 0);
+    const bill = parseFloat(b.billAmount || 0);
+    totalOut += out;
+    const days = daysUntil(b.dueDate);
+    const isSoon = days !== null && days <= 7 && days >= 0;
+    const isOverdue = days !== null && days < 0;
+    const isPaid = out === 0;
+    if ((isSoon || isOverdue) && !isPaid) dueSoon++;
+    if (isPaid) allClear++;
+
+    const dueBadge = isPaid
+      ? `<span class="badge" style="background:#f0fff4;color:#276749">Paid</span>`
+      : isOverdue
+      ? `<span class="badge due-soon">Overdue ${Math.abs(days)}d</span>`
+      : isSoon
+      ? `<span class="badge due-soon">Due in ${days}d</span>`
+      : `<span class="badge">${days !== null ? `Due in ${days}d` : b.dueDate}</span>`;
+
+    return `<div class="card">
+      <div class="card-header">
+        <div class="acc">Acc# ${b.accNo}</div>
+        <div class="consumer">${b.name}</div>
+      </div>
+      <div class="card-body">
+        <div class="amount-row">
+          <div class="amount-block">
+            <div class="label">Bill Amount</div>
+            <div class="amount ${bill > 0 ? 'due' : 'paid'}">${fmtAmount(b.billAmount)}</div>
+          </div>
+          <div class="amount-block" style="text-align:right">
+            <div class="label">Outstanding</div>
+            <div class="amount ${out > 0 ? 'due' : 'paid'}">${fmtAmount(b.outstanding)}</div>
+          </div>
+        </div>
+        <div class="meta">
+          <div class="meta-row"><span class="key">Due Date</span><span class="val">${b.dueDate || '—'} ${dueBadge}</span></div>
+          <div class="meta-row"><span class="key">Bill Date</span><span class="val">${b.billDate || '—'}</span></div>
+          <div class="meta-row"><span class="key">Type</span><span class="val">${b.connectionType || '—'}</span></div>
+          <div class="meta-row"><span class="key">Subdivision</span><span class="val">${b.subdivision || '—'}</span></div>
+          <div class="meta-row"><span class="key">Bill ID</span><span class="val">${b.billId || '—'}</span></div>
+          ${b.address ? `<div class="meta-row" style="align-items:flex-start"><span class="key" style="flex-shrink:0">Address</span><span class="val" style="text-align:right;margin-left:12px;color:#4a5568">${b.address.replace(/ , +/g, ', ').replace(/, +$/, '').trim()}</span></div>` : ''}
+        </div>
+        <div class="history-section">
+          <button class="history-toggle" id="toggle-${b.accNo}">
+            <span>View Bill History</span>
+            <span class="arrow">▼</span>
+          </button>
+          <div class="history-body" id="hbody-${b.accNo}" style="display:none">
+            <div class="pw-row">
+              <div class="pw-wrap">
+                <input type="password" id="pw-${b.accNo}" placeholder="Enter PSPCL password" autocomplete="current-password">
+                <button class="eye-btn" id="eye-${b.accNo}" tabindex="-1">👁</button>
+              </div>
+              <button class="go-btn" id="pwbtn-${b.accNo}">Go</button>
+            </div>
+            <div class="hist-error" id="herr-${b.accNo}"></div>
+            <div id="hdata-${b.accNo}"></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('content').innerHTML = `<div class="grid">${html}</div>`;
+
+  bills.forEach(b => { if (!b.error) attachHistoryToggle(b.accNo); });
+
+  document.getElementById('totalConns').textContent = bills.length;
+  const outEl = document.getElementById('totalOut');
+  outEl.textContent = fmtAmount(totalOut);
+  outEl.className = 'value ' + (totalOut > 0 ? 'danger' : 'ok');
+  const dueEl = document.getElementById('dueSoon');
+  dueEl.textContent = dueSoon;
+  dueEl.className = 'value ' + (dueSoon > 0 ? 'danger' : 'ok');
+  document.getElementById('allClear').textContent = allClear + '/' + bills.length;
+  document.getElementById('summary').style.display = 'grid';
+
+  const t = new Date();
+  document.getElementById('lastUpdated').textContent =
+    'Updated ' + t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+async function loadBills() {
+  document.getElementById('content').innerHTML =
+    '<div class="loading"><div class="spinner"></div>Fetching bills...</div>';
+  document.getElementById('summary').style.display = 'none';
+  try {
+    const resp = await fetch('/api/bills');
+    renderCards(await resp.json());
+  } catch(e) {
+    document.getElementById('content').innerHTML =
+      `<div class="loading">Error: ${e.message}. Is the server running?</div>`;
+  }
+}
+
+loadBills();
+</script>
+</body>
+</html>
