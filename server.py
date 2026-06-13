@@ -175,6 +175,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = 8765
+    import os
+    port = int(os.environ.get("PORT", 8765))
     print(f"PSPCL Dashboard → http://localhost:{port}")
     HTTPServer(("", port), Handler).serve_forever()
